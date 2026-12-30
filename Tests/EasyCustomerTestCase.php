@@ -188,12 +188,21 @@ abstract class EasyCustomerTestCase extends IntegrationTestCase
         $request = Request::create('/admin');
         $request->setSession($session);
 
+        // The token lives in the session of the main request: the synthetic one is taken off the stack.
         $requestStack = $this->requestStack();
+        $pushedRequests = [];
+        while (null !== $pushedRequest = $requestStack->pop()) {
+            $pushedRequests[] = $pushedRequest;
+        }
         $requestStack->push($request);
+
         try {
             return (string) $this->getService(TokenProvider::class)->assignToken();
         } finally {
             $requestStack->pop();
+            foreach (array_reverse($pushedRequests) as $pushedRequest) {
+                $requestStack->push($pushedRequest);
+            }
         }
     }
 
