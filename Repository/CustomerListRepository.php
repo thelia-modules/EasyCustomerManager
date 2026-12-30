@@ -16,6 +16,7 @@ namespace EasyCustomerManager\Repository;
 
 use EasyCustomerManager\Event\BeforeFilterEvent;
 use EasyCustomerManager\Service\CustomerListFilters;
+use EasyCustomerManager\Service\CustomerPortfolio;
 use EasyCustomerManager\Service\CustomerSort;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -34,8 +35,10 @@ use Thelia\Model\OrderQuery;
  */
 final readonly class CustomerListRepository
 {
-    public function __construct(private EventDispatcherInterface $dispatcher)
-    {
+    public function __construct(
+        private EventDispatcherInterface $dispatcher,
+        private CustomerPortfolio $portfolio,
+    ) {
     }
 
     /**
@@ -73,6 +76,9 @@ final readonly class CustomerListRepository
         }
 
         $this->dispatcher->dispatch(new BeforeFilterEvent($request, $query), BeforeFilterEvent::CUSTOMER_MANAGER_BEFORE_FILTER);
+
+        // After the listeners: no filter they add can widen the list beyond the portfolio.
+        $this->portfolio->restrict($query, CustomerTableMap::COL_ID);
 
         return $query;
     }

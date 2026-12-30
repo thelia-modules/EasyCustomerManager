@@ -21,6 +21,7 @@ use Thelia\Core\Event\TheliaEvents;
 use Thelia\Domain\Customer\Exception\CustomerException;
 use Thelia\Model\CustomerQuery;
 use Thelia\Model\Event\CustomerEvent;
+use Thelia\Model\Map\CustomerTableMap;
 
 /**
  * Deletes customers through the core event, which refuses a customer who has orders.
@@ -30,6 +31,7 @@ final readonly class CustomerDeleter
     public function __construct(
         private EventDispatcherInterface $dispatcher,
         private LoggerInterface $logger,
+        private CustomerPortfolio $portfolio,
     ) {
     }
 
@@ -46,7 +48,11 @@ final readonly class CustomerDeleter
             return new CustomerDeletion($deleted, $kept);
         }
 
-        foreach (CustomerQuery::create()->filterById($customerIds, Criteria::IN)->find() as $customer) {
+        // A customer out of the portfolio is ignored, as one that does not exist.
+        $query = CustomerQuery::create()->filterById($customerIds, Criteria::IN);
+        $this->portfolio->restrict($query, CustomerTableMap::COL_ID);
+
+        foreach ($query->find() as $customer) {
             $customerId = (int) $customer->getId();
 
             try {
